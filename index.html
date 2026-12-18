@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>NEXUS AI</title>
+<style>
+:root{color-scheme:dark;--bg:#0b0d12;--panel:#131722;--line:#252c3b;--muted:#929bad;--text:#edf1f8;--accent:#8b9cff}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+.app{min-height:100vh;display:grid;grid-template-columns:260px 1fr}.side{border-right:1px solid var(--line);padding:22px 16px;background:#0e1119}
+.logo{font-size:22px;font-weight:750;letter-spacing:1px}.sub{color:var(--muted);font-size:12px;margin-top:6px}.new{margin:26px 0 18px;width:100%;padding:13px;border:1px solid var(--line);background:#1a2030;color:white;border-radius:12px}
+.note{font-size:12px;color:var(--muted);line-height:1.6}.main{display:flex;flex-direction:column;min-height:100vh;max-width:1100px;width:100%;margin:auto;padding:22px}
+.top{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--line);padding-bottom:16px}.status{font-size:12px;color:var(--muted)}
+.chat{flex:1;overflow:auto;padding:24px 0;display:flex;flex-direction:column;gap:18px}.welcome{margin:auto;text-align:center;max-width:600px}.welcome h1{font-size:34px;margin:0 0 10px}.welcome p{color:var(--muted);line-height:1.7}
+.msg{max-width:850px;width:100%;margin:0 auto;white-space:pre-wrap;line-height:1.7;padding:16px 18px;border-radius:16px}.user{background:#1b2334}.assistant{background:var(--panel);border:1px solid var(--line)}
+.controls{max-width:850px;width:100%;margin:0 auto 12px;display:flex;gap:12px;flex-wrap:wrap;color:var(--muted);font-size:12px}
+.controls label{display:flex;gap:6px;align-items:center}.composer{max-width:850px;width:100%;margin:0 auto;display:flex;gap:10px;align-items:end;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:12px}
+textarea{flex:1;resize:vertical;min-height:54px;max-height:180px;background:transparent;border:0;outline:0;color:var(--text);font:inherit;padding:10px}
+button{cursor:pointer} .send{background:var(--accent);color:#0b1020;border:0;border-radius:12px;padding:13px 18px;font-weight:700}
+.actions{max-width:850px;width:100%;margin:10px auto;display:flex;gap:8px;flex-wrap:wrap}.actions button,.filebtn{background:#171e2b;border:1px solid var(--line);color:#dce3f1;padding:9px 12px;border-radius:10px;font-size:12px}
+img.result{max-width:min(100%,650px);display:block;border-radius:12px;margin-top:12px}
+@media(max-width:760px){.app{display:block}.side{display:none}.main{padding:14px;min-height:100dvh}.welcome h1{font-size:28px}.chat{padding:18px 0}.msg{padding:14px}.composer{position:sticky;bottom:8px}.top{padding-top:6px}}
+</style>
+</head>
+<body><div class="app">
+<aside class="side"><div class="logo">NEXUS AI</div><div class="sub">UNIFIED AI WORKSPACE</div><button class="new" id="newChat">＋ 새 대화</button><p class="note">하나의 대화에서 질문, 조사, 파일 분석, 코딩, 이미지 생성과 문서 내보내기를 수행합니다.</p><p class="note">모델의 실제 성능과 사용 가능한 도구는 서버에 연결한 API 및 계정 권한에 따라 달라집니다.</p></aside>
+<main class="main">
+<header class="top"><strong>NEXUS</strong><span class="status" id="status">연결 확인 중…</span></header>
+<section class="chat" id="chat"><div class="welcome" id="welcome"><h1>무엇을 완성할까요?</h1><p>질문만 하는 것을 넘어, 조사하고 분석하고 결과물을 만드는 작업을 요청해 보세요.</p></div></section>
+<div class="controls">
+<label><input type="checkbox" id="web" checked> 웹 검색</label>
+<label><input type="checkbox" id="code" checked> 코드 분석·실행 도구</label>
+<label><input type="checkbox" id="image" checked> 이미지 생성</label>
+<label class="filebtn">파일 첨부 <input type="file" id="files" multiple accept=".pdf,.docx,.xlsx,.csv,.txt,.md,.png,.jpg,.jpeg,.webp" hidden></label>
+<span id="fileNames"></span>
+</div>
+<div class="composer"><textarea id="prompt" placeholder="NEXUS에게 무엇이든 요청하세요…"></textarea><button class="send" id="send">보내기</button></div>
+<div class="actions"><button data-export="pptx">답변을 PPTX로 저장</button><button data-export="docx">DOCX 저장</button><button data-export="pdf">PDF 저장</button><button data-export="txt">TXT 저장</button></div>
+</main></div>
+<script>
+const chat=document.querySelector('#chat'), promptEl=document.querySelector('#prompt');
+let history=[], lastAnswer='', attached=[];
+function add(role,text,images=[]){document.querySelector('#welcome')?.remove();const d=document.createElement('div');d.className='msg '+role;d.textContent=text;for(const src of images){const im=document.createElement('img');im.className='result';im.src=src;d.appendChild(im)}chat.appendChild(d);chat.scrollTop=chat.scrollHeight}
+async function status(){try{const r=await fetch('/api/status');const j=await r.json();document.querySelector('#status').textContent=j.configured?'API 연결 설정됨 · '+j.model:'API 키 설정 필요'}catch{document.querySelector('#status').textContent='서버 연결 안 됨'}}
+document.querySelector('#files').addEventListener('change',e=>{attached=[...e.target.files];document.querySelector('#fileNames').textContent=attached.map(f=>f.name).join(', ')});
+async function send(){const message=promptEl.value.trim();if(!message&&!attached.length)return;promptEl.value='';add('user',message||'첨부 파일을 분석해줘.');const loading=document.createElement('div');loading.className='msg assistant';loading.textContent='요청을 처리하고 있어요…';chat.appendChild(loading);
+try{
+ let data;
+ if(attached.length){const fd=new FormData();fd.append('prompt',message||'첨부 파일을 자세히 분석해줘.');attached.forEach(f=>fd.append('files',f));const r=await fetch('/api/analyze',{method:'POST',body:fd});data=await r.json();attached=[];document.querySelector('#files').value='';document.querySelector('#fileNames').textContent=''}
+ else{const r=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message,history,web_search:document.querySelector('#web').checked,code_interpreter:document.querySelector('#code').checked,image_generation:document.querySelector('#image').checked})});data=await r.json()}
+ if(!data.text)throw new Error(data.detail||'응답을 받지 못했습니다.');loading.remove();add('assistant',data.text,data.images||[]);lastAnswer=data.text;history.push({role:'user',content:message},{role:'assistant',content:data.text});history=history.slice(-16);
+}catch(e){loading.textContent='오류: '+e.message}
+}
+document.querySelector('#send').onclick=send;promptEl.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send()}});
+document.querySelector('#newChat').onclick=()=>{history=[];lastAnswer='';chat.innerHTML='<div class="welcome" id="welcome"><h1>무엇을 완성할까요?</h1><p>질문만 하는 것을 넘어, 조사하고 분석하고 결과물을 만드는 작업을 요청해 보세요.</p></div>'};
+document.querySelectorAll('[data-export]').forEach(b=>b.onclick=async()=>{if(!lastAnswer){alert('먼저 AI 답변을 받아주세요.');return}const r=await fetch('/api/export',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({kind:b.dataset.export,title:'NEXUS AI 결과물',content:lastAnswer})});const j=await r.json();if(j.url){const a=document.createElement('a');a.href=j.url;a.download=j.filename;a.click()}else alert(j.detail||'파일 생성 실패')});
+status();
+</script></body></html>
